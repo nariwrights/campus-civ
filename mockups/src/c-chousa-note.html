@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>360°大学選択 — C キャンパス調査ノート</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Old+Mincho:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--desk:#d9d5cc;--paper:#fbfaf6;--paper2:#f1eee6;--grid:#dfe6ee;--grid2:#c9d4e0;--ink:#1d2b4a;--ink2:#56627a;--ink3:#8b94a6;--red:#c2452d;--tab:#ebe7dc}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--desk);color:var(--ink);font-family:"BIZ UDPGothic",sans-serif;font-size:13px;line-height:1.6;-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+.min{font-family:"Zen Old Mincho",serif}
+.num{font-variant-numeric:tabular-nums}
+.wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:14px 24px 18px}
+/* インデックスの見出し（レンズ） */
+.tabs{display:flex;gap:3px;width:100%;max-width:1400px;padding:0 18px;position:relative;z-index:2}
+.tab{flex:1 1 0;min-width:0;height:40px;background:var(--tab);border:1px solid #c8c2b3;border-bottom:none;border-radius:6px 6px 0 0;padding:4px 6px 0;text-align:left;font-size:12px;line-height:1.25;color:var(--ink2);transform:translateY(5px);transition:transform .15s}
+.tab:hover{transform:translateY(1px)}
+.tab .n{display:block;font-size:10px;color:var(--ink3)}
+.tab .t{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab.on{background:var(--paper);color:var(--ink);font-weight:700;transform:none;height:44px;margin-bottom:-1px;border-color:#bdb6a5}
+.tab.on .t{text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:3px}
+.tab.hold{background:repeating-linear-gradient(135deg,var(--tab) 0 5px,#e0dbcf 5px 7px);color:var(--ink3)}
+.tab.part .n::after{content:" 一部";color:var(--red)}
+.tab.fix .n::after{content:" 見直し";color:var(--red)}
+.tab.hold .n::after{content:" 保留"}
+/* 見開き */
+.spread{flex:1;width:100%;max-width:1400px;min-height:0;display:grid;grid-template-columns:1fr 1fr;background:var(--paper);border:1px solid #bdb6a5;border-radius:3px;position:relative;
+  box-shadow:0 1px 0 #bdb6a5, 0 3px 0 #ece8de, 0 4px 0 #bdb6a5}
+.spread::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:#c9c2b2;box-shadow:-6px 0 10px rgba(80,70,50,.06), 6px 0 10px rgba(80,70,50,.06)}
+.page{min-height:0;position:relative;display:flex;flex-direction:column;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:20px 20px;background-position:-1px -1px}
+.page.l{padding:22px 30px 18px 34px}
+.page.r{padding:22px 34px 18px 30px;overflow:auto}
+.ph{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.5px solid var(--ink);padding-bottom:6px;background:var(--paper)}
+.ph h1{margin:0;font-family:"Zen Old Mincho";font-weight:900;font-size:22px;letter-spacing:.04em}
+.ph h1 span{font-size:13px;font-weight:500;margin-left:12px;color:var(--ink2);letter-spacing:0}
+.ph .no{font-size:11.5px;color:var(--ink2)}
+.ph .help{border:1px solid var(--ink);border-radius:50%;width:26px;height:26px;font-weight:700;margin-left:10px}
+.ph .help:hover{background:var(--ink);color:var(--paper)}
+.scope{font-size:12px;color:var(--ink2);margin:6px 0 0;background:var(--paper);display:inline-block}
+.fig{flex:1;min-height:0;position:relative;margin-top:12px;border:1px solid var(--ink);background:rgba(251,250,246,.86)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.figcap{font-size:12px;margin-top:8px;background:var(--paper);display:flex;gap:16px;align-items:flex-start}
+.figcap b{font-family:"Zen Old Mincho";font-weight:700;white-space:nowrap}
+.figcap .lg{display:flex;align-items:flex-end;gap:8px;margin-left:auto;font-size:10.5px;color:var(--ink2);white-space:nowrap}
+.figcap .lg span{display:flex;flex-direction:column;align-items:center}
+.figcap .lg i{display:block;width:1.5px;background:var(--ink)}
+.zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--ink)}
+.zoom button{width:32px;height:32px;font-size:16px}
+.zoom button+button{border-top:1px solid var(--ink)}
+.zoom button:hover{background:var(--paper2)}
+.tip{position:absolute;pointer-events:none;background:var(--paper);border:1px solid var(--ink);font-size:12px;padding:3px 8px;white-space:nowrap;transform:translate(10px,-120%);display:none}
+.src{font-size:10px;color:var(--ink3);margin-top:6px;background:var(--paper)}
+/* 右ページ：調査シート */
+.sheet h2{margin:16px 0 0;font-family:"Zen Old Mincho";font-weight:900;font-size:32px;line-height:1.2;letter-spacing:.02em;background:var(--paper);display:inline-block}
+.sheet .sub{font-family:"Zen Old Mincho";font-weight:700;font-size:16px;margin-top:4px;background:var(--paper);display:inline-block}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;margin-top:14px;background:var(--paper)}
+.field{display:flex;align-items:baseline;gap:10px;border-bottom:1px solid var(--ink);padding:6px 0 3px;font-size:12px}
+.field span{color:var(--ink2);white-space:nowrap;font-size:11.5px}
+.field b{font-size:14px;font-weight:700}
+.field small{color:var(--ink2);font-size:11.5px}
+.row-act{margin-top:10px;display:flex;gap:12px;align-items:center;background:var(--paper)}
+.row-act button{border:1px solid var(--ink);padding:4px 12px;font-size:12.5px;font-weight:700;border-radius:2px}
+.row-act button:hover,.row-act button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.row-act span{font-size:12px;color:var(--ink2)}
+.row-act .close{margin-left:auto;font-weight:400}
+.tbl{margin-top:18px;background:var(--paper)}
+.tbl h3{margin:0 0 4px;font-family:"Zen Old Mincho";font-size:14px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline}
+.tbl h3 small{font-family:"BIZ UDPGothic";font-weight:400;font-size:11px;color:var(--ink2)}
+table{border-collapse:collapse;width:100%}
+.t1 td{border-top:1px solid var(--grid2);padding:3px 0;font-size:12.5px;vertical-align:middle}
+.t1 tr:first-child td{border-top:1.5px solid var(--ink)}
+.t1 tr:last-child td{border-bottom:1.5px solid var(--ink)}
+.t1 td.n{width:24px;color:var(--ink3);font-size:11px}
+.t1 td.l{width:118px}
+.t1 td.b{width:150px;padding-right:12px}
+.t1 td.s{width:34px;text-align:right;font-weight:700;font-size:13.5px}
+.t1 td.f{padding-left:14px;color:var(--ink2);font-size:11.5px}
+.t1 tr{cursor:pointer}
+.t1 tr:hover td{background:var(--paper2)}
+.t1 tr.on td.l{font-weight:700;text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:3px}
+.bar{position:relative;height:8px;border:1px solid var(--ink)}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 3.5px)}
+.bar .md{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--red)}
+.bar.na{border-style:dashed;border-color:var(--ink3)}
+.t2 td{border-top:1px solid var(--grid2);padding:3px 0;font-size:12.5px}
+.t2 td:last-child{text-align:right;font-weight:700;width:60px}
+.t2 tr:first-child td{border-top:1.5px solid var(--ink)}
+.t2 tr:last-child td{border-bottom:1.5px solid var(--ink)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+.formula{font-size:11.5px;color:var(--ink2);margin-top:6px}
+.prof svg{display:block;width:100%;height:76px;background:var(--paper)}
+.prof .pl{display:flex;justify-content:space-between;font-size:11px;color:var(--ink2)}
+.bd{list-style:none;margin:0;padding:0}
+.bd li{border-top:1px solid var(--grid2);padding:4px 0;font-size:12.5px;display:grid;grid-template-columns:92px 1fr;gap:8px}
+.bd li:first-child{border-top:1.5px solid var(--ink)}
+.bd li:last-child{border-bottom:1.5px solid var(--ink)}
+.bd li b{font-weight:700}
+.bd li small{grid-column:2;color:var(--ink3);font-size:10.5px;margin-top:-3px}
+.bd li.dm span{color:var(--ink3)}
+.notes{font-size:11px;color:var(--ink2);margin-top:16px;padding-top:6px;border-top:1px solid var(--ink);background:var(--paper)}
+.blank{margin-top:22px;background:var(--paper)}
+.blank p{font-family:"Zen Old Mincho";font-size:18px;font-weight:700;margin:0 0 8px}
+.blank .hint{font-size:12.5px;color:var(--ink2);margin:0 0 18px}
+.blank .ln{border-bottom:1px solid var(--ink);height:34px;display:flex;align-items:flex-end;gap:10px;font-size:11.5px;color:var(--ink3);padding-bottom:3px}
+.blank ul{margin:6px 0 0;padding:0;list-style:none;columns:2;column-gap:24px}
+.blank li{font-size:12.5px;padding:3px 0;border-bottom:1px dotted var(--grid2);cursor:pointer;break-inside:avoid;display:flex;justify-content:space-between}
+.blank li:hover{color:var(--red)}
+.grabber{display:none}
+dialog{max-width:740px;width:calc(100% - 32px);background:var(--paper);color:var(--ink);border:1px solid var(--ink);padding:20px 26px}
+dialog::backdrop{background:rgba(29,43,74,.35)}
+dialog h2{font-family:"Zen Old Mincho";margin:0 0 8px}
+dialog td{border-top:1px solid var(--grid2);padding:5px 8px;font-size:12px;vertical-align:top}
+dialog td:first-child{white-space:nowrap;font-weight:700}
+.red{color:var(--red)}
+@media (max-width:760px){
+  .wrap{padding:0}
+  .tabs{position:fixed;left:0;right:0;bottom:0;padding:0 6px;overflow-x:auto;background:var(--desk);z-index:4;scrollbar-width:none;gap:2px;border-top:1px solid #bdb6a5}
+  .tab{flex:0 0 auto;width:78px;height:50px;border-radius:0 0 6px 6px;border:1px solid #c8c2b3;border-top:none;transform:translateY(-4px)}
+  .tab.on{height:54px;transform:none;margin:0;margin-top:-1px}
+  .spread{grid-template-columns:1fr;border:none;border-radius:0;box-shadow:none;margin-bottom:54px}
+  .spread::after{display:none}
+  .page.l{padding:14px 14px 10px}
+  .ph h1{font-size:18px}
+  .ph h1 span{display:none}
+  .ph .help{width:36px;height:36px}
+  .scope{font-size:11px}
+  .figcap{flex-direction:column;gap:6px;font-size:11.5px}
+  .figcap .lg{margin-left:0;transform:scale(.6);transform-origin:left top;height:36px}
+  .zoom button{width:40px;height:40px}
+  .src{display:none}
+  .page.r{position:fixed;left:0;right:0;bottom:0;max-height:66vh;padding:6px 16px 70px;background-color:var(--paper);border-top:1.5px solid var(--ink);transform:translateY(105%);transition:transform .25s ease;z-index:3;border-radius:10px 10px 0 0}
+  .page.r.open{transform:none}
+  .grabber{display:block;width:44px;height:4px;border-radius:2px;background:var(--grid2);margin:4px auto 6px}
+  .page.r .ph{display:none}
+  .sheet h2{font-size:24px;margin-top:4px}
+  .fields{grid-template-columns:1fr}
+  .cols{grid-template-columns:1fr}
+  .t1 td.f{display:none}
+  .t1 td.b{width:96px}
+  .blank{display:none}
+  .row-act .close{padding:8px 14px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="tabs" id="tabs" aria-label="レンズ"></nav>
+  <div class="spread">
+    <section class="page l">
+      <div class="ph"><h1>360°大学選択<span>キャンパス調査ノート・大阪府</span></h1><span class="no num">調査 2026-11-27<button class="help" id="helpBtn" aria-label="式と出典">？</button></span></div>
+      <p class="scope">このアプリは大学の中身ではなく、周りの暮らしだけを見るものです。</p>
+      <div class="fig"><canvas id="map"></canvas><div class="zoom"><button id="zin" aria-label="拡大">＋</button><button id="zout" aria-label="縮小">−</button><button id="zfit" aria-label="全体" style="font-size:12px">全</button></div><div class="tip" id="tip"></div></div>
+      <div class="figcap" id="figcap"></div>
+      <div class="src" id="src"></div>
+    </section>
+    <section class="page r" id="right"><span class="grabber"></span>
+      <div class="ph"><h1 style="font-size:16px">調査シート</h1><span class="no" id="pageNo"></span></div>
+      <div class="sheet" id="sheet"></div>
+    </section>
+  </div>
+</div>
+<dialog id="help"></dialog>
+<script src="../lib/hexmap.js"></script>
+<script src="../data/osaka_pop_h3r8.js"></script>
+<script src="../data/campus_sample.js"></script>
+<script src="../data/cells_counts.js"></script>
+<script src="../lib/campus.js"></script>
+<script src="../lib/campusmap.js"></script>
+<script>
+const K = window.CAMPUS, $ = (s) => document.querySelector(s);
+const mobile = () => matchMedia("(max-width:760px)").matches;
+let lens = K.lens("meshi"), compare = new Set();
+const CC = window.CELL_COUNTS;
+// 図の六角形：青黒インクの網（濃いほど店が多い）。海は紙のまま、隣県は薄い点線の網
+const TINT = ["rgba(29,43,74,.03)", "rgba(29,43,74,.08)", "rgba(29,43,74,.14)", "rgba(29,43,74,.22)", "rgba(29,43,74,.32)"];
+function cellStyle(cell, L) {
+  if (cell.kind !== 1) return null;
+  const cnt = CC[L.id];
+  let k;
+  if (cnt) { const n = cnt[cell.h3] || 0, th = L.id === "meshi" ? [1, 3, 10, 30] : [1, 2, 4, 8]; k = n >= th[3] ? 4 : n >= th[2] ? 3 : n >= th[1] ? 2 : n >= th[0] ? 1 : 0; }
+  else { const d = cell.dens; k = d > 10000 ? 4 : d > 5000 ? 3 : d > 2000 ? 2 : d > 300 ? 1 : 0; }
+  return { fill: TINT[k], scale: 0.9 };
+}
+function afterCells(g, view, api) { // 府の輪郭の代わりに、陸のセルの外周を細く
+  g.beginPath(); for (const c of api.land) api.hexPath(c, 0.9);
+  g.strokeStyle = "rgba(29,43,74,.18)"; g.lineWidth = 0.5 / view.s; g.stroke();
+}
+const lineH = (s) => (s == null ? 0 : 4 + s * 0.5);
+function drawCampus(ctx, c, x, y, s, sel, hov) {
+  ctx.save();
+  ctx.strokeStyle = "#1d2b4a"; ctx.fillStyle = "#1d2b4a";
+  const h = lineH(s);
+  if (h) { ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - 3, y - h); ctx.lineTo(x + 3, y - h); ctx.stroke(); }
+  ctx.beginPath(); ctx.arc(x, y, s == null ? 2 : 3, 0, 7); ctx.fill();
+  if (lens.reverse && s != null && s >= 80) { ctx.fillStyle = "#c2452d"; ctx.beginPath(); ctx.arc(x, y - h, 2.6, 0, 7); ctx.fill(); }
+  if (sel || hov) { // 赤鉛筆の丸
+    ctx.strokeStyle = "#c2452d"; ctx.lineWidth = sel ? 2 : 1.2;
+    ctx.beginPath(); ctx.ellipse(x + 0.5, y - h / 2, 10, h / 2 + 10, -0.08, 0.2, Math.PI * 2 + 0.05); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawRings(ctx, x, y, r5, r10) { // コンパスの線
+  ctx.save(); ctx.strokeStyle = "#1d2b4a"; ctx.lineWidth = 0.9;
+  ctx.setLineDash([1, 3]); ctx.beginPath(); ctx.arc(x, y, r10, 0, 7); ctx.stroke();
+  ctx.setLineDash([]); ctx.beginPath(); ctx.arc(x, y, r5, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + r10 * 0.94, y - r10 * 0.34); ctx.stroke();
+  ctx.font = "11px 'BIZ UDPGothic'"; ctx.fillStyle = "#1d2b4a";
+  ctx.fillText("500m", x + r5 * 0.5, y - r5 * 0.18 - 4); ctx.fillText("1km", x + r10 * 0.94 + 4, y - r10 * 0.34);
+  ctx.restore();
+}
+function drawLabels(ctx, list, sel, view) {
+  const big = view.s / view.s0 > 2.2, placed = [];
+  ctx.save(); ctx.textBaseline = "middle";
+  const order = [...list].sort((a, b) => (b.c === sel) - (a.c === sel) || (lens.scores[b.c.i] ?? -1) - (lens.scores[a.c.i] ?? -1));
+  for (const it of order) {
+    const s = lens.scores[it.c.i];
+    if (!(it.c === sel || (big && s != null && s >= 60))) continue;
+    ctx.font = it.c === sel ? "700 14px 'Zen Old Mincho'" : "500 11.5px 'Zen Old Mincho'";
+    const t = K.short(it.c), w = ctx.measureText(t).width, x = it.p[0] + 14, y = it.p[1] - lineH(s) / 2;
+    const box = [x - 3, y - 9, x + w + 3, y + 9];
+    if (placed.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+    placed.push(box);
+    ctx.fillStyle = "rgba(251,250,246,.9)"; ctx.fillRect(box[0], box[1], box[2] - box[0], 18);
+    ctx.fillStyle = it.c === sel ? "#c2452d" : "#1d2b4a"; ctx.fillText(t, x, y + 1);
+  }
+  ctx.restore();
+}
+const map = CampusMap({
+  canvas: $("#map"), lens, cellStyle, afterCells, drawCampus, drawRings, drawLabels, hitHeight: lineH,
+  insets: () => ({ t: 16, r: 44, b: 16, l: 16 }),
+  focusPoint: () => { const v = map.hm.view; return mobile() ? [v.w / 2, v.h * 0.28] : [v.w / 2, v.h / 2]; },
+  onSelect: (c) => { renderSheet(c); if (c && mobile()) map.focus(c, 5); },
+  onHover: (c, e) => {
+    const t = $("#tip"); if (!c) { t.style.display = "none"; return; }
+    const r = $("#map").getBoundingClientRect();
+    t.textContent = `${K.name(c)}　${lens.name} ${lens.scores[c.i] ?? "—"}`;
+    t.style.left = e.clientX - r.left + "px"; t.style.top = e.clientY - r.top + "px"; t.style.display = "block";
+  },
+});
+$("#zin").onclick = () => map.hm.zoomBy(1.5); $("#zout").onclick = () => map.hm.zoomBy(1 / 1.5); $("#zfit").onclick = () => map.reset();
+
+function renderTabs() {
+  $("#tabs").innerHTML = K.LENSES.map((L) => `<button class="tab ${L.id === lens.id ? "on" : ""} ${L.status === "保留" ? "hold" : L.status === "一部" ? "part" : L.status === "見直し" ? "fix" : ""}" data-id="${L.id}"><span class="n num">${L.no}</span><span class="t">${L.name}</span></button>`).join("");
+  $("#tabs").querySelectorAll(".tab").forEach((b) => (b.onclick = () => setLens(b.dataset.id)));
+}
+function setLens(id) {
+  const L = K.lens(id);
+  if (L.status === "保留") { openHelp(id); return; }
+  lens = L; map.setLens(L); renderTabs(); renderCap(); renderSheet(map.selected);
+}
+function renderCap() {
+  const bg = CC[lens.id] ? (lens.id === "meshi" ? "六角形の網の濃さ＝そのマスの飲食の数" : "六角形の網の濃さ＝そのマスの安い店の数") : "六角形の網の濃さ＝人口密度（令和2年国勢調査）";
+  $("#figcap").innerHTML = `<div><b>図1</b>　大阪府の大学キャンパス（${K.C.length}）。点の上の縦線＝「${lens.name}」の府内分位${lens.reverse ? "（<span class='red'>長いほどしんどい</span>）" : ""}。${bg}。</div>
+    <div class="lg">${[0, 50, 100].map((v) => `<span><i style="height:${lineH(v)}px"></i>${v}</span>`).join("")}</div>`;
+}
+const bar = (s, med) => (s == null ? `<div class="bar na"></div>` : `<div class="bar"><i style="width:${s}%"></i>${med != null ? `<span class="md" style="left:${med}%"></span>` : ""}</div>`);
+function renderSheet(c) {
+  $("#right").classList.toggle("open", !!c);
+  const el = $("#sheet");
+  $("#pageNo").textContent = c ? `No.${String(c.i + 1).padStart(2, "0")} / ${K.C.length}` : "未記入";
+  if (!c) {
+    const hi = K.C.filter((x) => (lens.scores[x.i] ?? -1) >= 80).sort((a, b) => a.univ.localeCompare(b.univ, "ja"));
+    el.innerHTML = `<div class="blank"><p>このページは未記入です。</p><p class="hint">図1の点を選ぶと、そのキャンパスの調査結果がここに書き込まれます。</p>
+      <div class="ln">調査対象</div><div class="ln">最寄り駅　　　　　　　距離　　　　　　繁華駅</div>
+      <div class="tbl"><h3>「${lens.name}」が80以上のキャンパス <small>五十音順・${hi.length}件。順位ではありません</small></h3><ul>${hi.map((x) => `<li data-i="${x.i}"><span>${K.short(x)}</span><span class="num">${lens.scores[x.i]}</span></li>`).join("")}</ul></div></div>`;
+    el.querySelectorAll("li[data-i]").forEach((li) => (li.onclick = () => { const x = K.C[+li.dataset.i]; map.select(x); map.focus(x, 6); }));
+    return;
+  }
+  const t1 = K.LENSES.map((L) => { const s = L.scores[c.i]; return `<tr class="${L.id === lens.id ? "on" : ""}" data-l="${L.id}"><td class="n num">${L.no}</td><td class="l">${L.name}${L.reverse ? "（逆）" : ""}</td><td class="b">${bar(s, L.median)}</td><td class="s num">${s ?? "—"}</td><td class="f">${s == null ? K.STATUS[L.status] + "：" : ""}${L.fact(c)}</td></tr>`; }).join("");
+  const det = lens.id === "meshi" ? Object.entries(c.meshi_genres || {}) : lens.id === "yasu" ? Object.entries(c.yasu) : [[lens.fact(c), ""]];
+  const prof = c.profile || [], zmin = Math.min(...prof), zmax = Math.max(...prof), H = 70;
+  const pts = prof.map((z, i) => `${(i / (prof.length - 1)) * 400},${H - ((z - zmin) / Math.max(5, zmax - zmin)) * (H - 14) - 6}`).join(" ");
+  el.innerHTML = `<h2>${c.univ}</h2><br><span class="sub">${c.campus || "（キャンパス名なし）"}　${c.city}</span>
+    <div class="fields"><div class="field"><span>最寄り駅</span><b>${c.station}</b><small class="num">${K.km(c.st_dist)}・直線</small></div><div class="field"><span>乗降客数（目安）</span><b class="num">${K.fmt(c.st_p2023)}</b><small>人/日 2023</small></div>
+      <div class="field"><span>繁華駅</span><b>${c.hub}</b><small class="num">${K.km(c.hub_dist)}</small></div><div class="field"><span>1km内の20代</span><b class="num">${c.r20s ?? "—"}%</b><small>令和2年</small></div></div>
+    <div class="row-act"><button id="cmp" aria-pressed="${compare.has(c.i)}">${compare.has(c.i) ? "比較リストに入れた" : "＋ 比較リストに入れる"}</button><span class="num">${compare.size}/6</span><button class="close" id="closeBtn">ページを閉じる</button></div>
+    <div class="tbl"><h3>表1　15のレンズ <small>府内${K.C.length}キャンパス中の分位。<span class="red">赤線</span>＝中央値</small></h3><table class="t1">${t1}</table></div>
+    <div class="cols"><div class="tbl"><h3>表2　${lens.name}の内訳 <small>${K.STATUS[lens.status]}</small></h3><table class="t2">${det.map(([k, v]) => `<tr><td>${k}</td><td class="num">${v}</td></tr>`).join("") || "<tr><td>500m内の登録なし</td><td></td></tr>"}</table><div class="formula">式：${lens.formula}</div></div>
+      <div class="tbl prof"><h3>図2　駅からの坂 <small>直線・20m刻み</small></h3><svg viewBox="0 0 400 ${H}" preserveAspectRatio="none"><line x1="0" x2="400" y1="${H - 0.5}" y2="${H - 0.5}" stroke="#1d2b4a"/><polyline points="${pts}" fill="none" stroke="#1d2b4a" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>
+        <div class="pl num"><span>${c.station} ${c.z_st}m</span><span>${c.z_cp}m</span></div><div class="formula num">標高差 ${c.dz > 0 ? "+" : ""}${c.dz}m・累積上り ${c.climb}m・最大勾配 ${c.grade ?? "—"}%（100m区間）</div></div></div>
+    <div class="cols"><div class="tbl"><h3>事実の札</h3><ul class="bd">${K.badges(c).map((b) => `<li class="${b.dummy ? "dm" : ""}"><b>${b.name}</b><span>${b.text}</span><small>${b.note}</small></li>`).join("")}</ul></div>
+      <div class="tbl"><h3>近くの店・施設 <small>距離順・OSM</small></h3><table class="t2">${c.near.map((n) => `<tr><td>${n.name} <span style="color:var(--ink3);font-size:11px">${n.cat}</span></td><td class="num">${K.km(n.d)}</td></tr>`).join("") || "<tr><td>1km内に名前つきの登録なし</td><td></td></tr>"}</table></div></div>
+    <div class="notes">※ ${K.NOTICE}</div>`;
+  el.querySelectorAll("tr[data-l]").forEach((r) => (r.onclick = () => setLens(r.dataset.l)));
+  $("#closeBtn").onclick = () => map.select(null);
+  $("#cmp").onclick = () => { compare.has(c.i) ? compare.delete(c.i) : compare.size < 6 && compare.add(c.i); renderSheet(c); };
+  $("#right").scrollTop = 0;
+}
+function openHelp(id) {
+  const d = $("#help");
+  d.innerHTML = `<button style="float:right;border:1px solid #1d2b4a;padding:2px 10px" onclick="this.closest('dialog').close()">閉じる</button><h2>式と出典</h2><p>${K.SCOPE}。スコアは府内${K.C.length}キャンパス中の分位（0〜100）。総合点・総合順位は作りません。<span class="red">フェーズ0モックの仮の式です。</span></p>
+    <table>${K.LENSES.map((L) => `<tr ${L.id === id ? 'style="background:#f1eee6"' : ""}><td>${L.no} ${L.name}</td><td>${K.STATUS[L.status]}</td><td>${L.formula}</td></tr>`).join("")}</table><p style="font-size:11px">出典：${K.SOURCE}</p>`;
+  d.showModal();
+}
+$("#helpBtn").onclick = () => openHelp();
+$("#src").textContent = "出典：" + K.SOURCE;
+renderTabs(); renderCap(); renderSheet(null);
+const m = location.hash.match(/c=(\d+)/);
+if (m) { const c = K.C[+m[1]]; map.select(c); map.focus(c, mobile() ? 5 : 6); }
+</script>
+</body>
+</html>

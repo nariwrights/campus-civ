@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>360°大学選択 — B 受験生の指令室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#111214;--bg2:#17181b;--bg3:#1e2024;--rule:#2a2c30;--rule2:#3a3d43;--tx:#c9cdd3;--tx2:#8a9099;--tx3:#5d636c;--hi:#eef0f3;--amb:#e3b341;--amb2:#7a6228}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--tx);font-family:"IBM Plex Sans JP",sans-serif;font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow:hidden}
+.mono{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+.app{position:absolute;inset:0;display:grid;grid-template-columns:232px 1fr 540px;grid-template-rows:44px 1fr 26px}
+.top{grid-column:1/4;display:flex;align-items:center;border-bottom:1px solid var(--rule);min-width:0}
+.top .nm{padding:0 18px;font-weight:700;font-size:15px;color:var(--hi);letter-spacing:.02em;border-right:1px solid var(--rule);height:100%;display:flex;align-items:center;gap:12px;white-space:nowrap}
+.top .nm span{font-weight:400;font-size:12px;color:var(--tx2)}
+.top .scope{padding:0 18px;color:var(--tx2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .cmp{margin-left:auto;height:100%;padding:0 16px;border-left:1px solid var(--rule);font-size:12px;color:var(--tx2);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.top .cmp b{color:var(--hi)}
+.top .help{height:100%;width:48px;border-left:1px solid var(--rule);font-size:15px;color:var(--hi)}
+.top .help:hover,.lens:hover,.row:hover{background:var(--bg3)}
+/* 左：レンズ */
+.left{border-right:1px solid var(--rule);overflow:auto;display:flex;flex-direction:column;min-height:0}
+.cap{font-size:11px;color:var(--tx2);padding:12px 14px 6px;display:flex;justify-content:space-between;letter-spacing:.04em}
+.lens{display:grid;grid-template-columns:26px 1fr auto;align-items:center;width:100%;text-align:left;padding:6px 14px 6px 12px;border-left:2px solid transparent;font-size:13px}
+.lens .no{color:var(--tx3);font-size:11.5px}
+.lens .st{font-size:10.5px;color:var(--tx3)}
+.lens.on{border-left-color:var(--amb);background:var(--bg2);color:var(--hi);font-weight:600}
+.lens.on .no{color:var(--amb)}
+.lens.hold{color:var(--tx3)}
+.lens.hold .nmx{text-decoration:line-through;text-decoration-color:var(--tx3)}
+.hist{margin-top:auto;border-top:1px solid var(--rule);padding:12px 14px 14px}
+.hist svg{display:block;width:100%;height:84px}
+.hist p{margin:6px 0 0;font-size:11px;color:var(--tx2)}
+/* 地図 */
+.mid{position:relative;min-height:0;border-right:1px solid var(--rule)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.maphead{position:absolute;left:14px;top:12px;font-size:12px;color:var(--tx2);pointer-events:none}
+.maphead b{display:block;font-size:20px;color:var(--hi);font-weight:600;margin-bottom:2px}
+.maphead .rev{color:var(--amb)}
+.scale{position:absolute;left:0;bottom:0;padding:8px 14px 10px;background:rgba(17,18,20,.88);border-top:1px solid var(--rule);border-right:1px solid var(--rule);display:flex;align-items:flex-end;gap:14px;font-size:10.5px;color:var(--tx2);pointer-events:none}
+.scale div{display:flex;flex-direction:column;align-items:center;gap:3px}
+.scale i{display:block;width:2px;background:var(--tx)}
+.zoom{position:absolute;right:12px;top:12px;display:flex;border:1px solid var(--rule2)}
+.zoom button{min-width:34px;height:30px;padding:0 8px;color:var(--tx);white-space:nowrap}
+.zoom button+button{border-left:1px solid var(--rule2)}
+.zoom button:hover{background:var(--bg3)}
+.tip{position:absolute;pointer-events:none;background:var(--hi);color:var(--bg);font-size:12px;padding:4px 8px;white-space:nowrap;transform:translate(12px,-120%);display:none}
+/* 右：パネル */
+.right{overflow:auto;min-height:0}
+.ph{padding:14px 20px 12px;border-bottom:1px solid var(--rule)}
+.ph .cond{font-size:11px;color:var(--tx2);display:flex;gap:14px;flex-wrap:wrap}
+.ph h2{margin:8px 0 0;font-size:22px;font-weight:700;color:var(--hi);line-height:1.3}
+.ph h2 small{display:block;font-size:13.5px;font-weight:500;color:var(--tx)}
+.kv{display:grid;grid-template-columns:auto 1fr auto 1fr;border-bottom:1px solid var(--rule)}
+.kv div{padding:8px 12px 8px 20px;border-right:1px solid var(--rule);font-size:11px;color:var(--tx2)}
+.kv div:nth-child(4n){border-right:none}
+.kv div b{display:block;font-size:14px;color:var(--hi);font-weight:600}
+.kv .w{grid-column:span 2}
+.actions{display:flex;gap:0;border-bottom:1px solid var(--rule)}
+.actions button{padding:9px 16px;font-size:12.5px;border-right:1px solid var(--rule);color:var(--hi)}
+.actions button:hover{background:var(--bg3)}
+.actions button[aria-pressed=true]{color:var(--amb)}
+.actions span{padding:9px 16px;font-size:12px;color:var(--tx2)}
+.blk{border-bottom:1px solid var(--rule);padding:12px 20px 14px}
+.blk h3{margin:0 0 8px;font-size:11.5px;font-weight:500;color:var(--tx2);letter-spacing:.04em;display:flex;justify-content:space-between}
+table{border-collapse:collapse;width:100%}
+.lt td{padding:4px 0;border-top:1px solid var(--rule);font-size:12.5px;vertical-align:middle}
+.lt tr:first-child td{border-top:none}
+.lt td.n{width:26px;color:var(--tx3);font-size:11px}
+.lt td.l{width:108px}
+.lt td.s{width:36px;text-align:right;color:var(--hi);font-weight:600}
+.lt td.b{width:120px;padding:0 12px}
+.lt td.f{color:var(--tx2);font-size:11.5px;padding-left:16px}
+.lt tr{cursor:pointer}
+.lt tr.on td{color:var(--amb)}
+.lt tr.on td.s{color:var(--amb)}
+.lt tr:hover td{background:var(--bg2)}
+.bar{position:relative;height:6px;background:var(--bg3)}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--tx)}
+.bar.on i{background:var(--amb)}
+.bar .md{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--tx2)}
+.bar.na{background:repeating-linear-gradient(135deg,var(--bg3) 0 3px,var(--rule2) 3px 4px)}
+.na-t{font-size:10.5px!important;color:var(--tx3)!important;font-weight:400!important}
+.dt td{padding:5px 0;border-top:1px solid var(--rule);font-size:12.5px}
+.dt td:last-child{text-align:right;color:var(--hi)}
+.formula{font-size:11.5px;color:var(--tx2);margin-top:8px;border-left:2px solid var(--rule2);padding-left:10px}
+.prof svg{display:block;width:100%;height:70px}
+.prof .pl{display:flex;justify-content:space-between;font-size:11px;color:var(--tx2);margin-top:2px}
+.bt td{padding:5px 0;border-top:1px solid var(--rule);font-size:12.5px;vertical-align:top}
+.bt td:first-child{width:96px;color:var(--tx2)}
+.bt small{display:block;font-size:10.5px;color:var(--tx3)}
+.bt .dm{color:var(--tx3)}
+.nt td{padding:4px 0;border-top:1px solid var(--rule);font-size:12.5px}
+.nt td:nth-child(2){color:var(--tx2);font-size:11.5px;width:96px}
+.nt td:last-child{text-align:right;width:64px}
+.note{font-size:11px;color:var(--tx2);padding:12px 20px 18px}
+.list td{padding:5px 0;border-top:1px solid var(--rule);font-size:12.5px}
+.list td.s{text-align:right;width:44px;color:var(--hi)}
+.list td.b{width:110px;padding-left:12px}
+.list tr{cursor:pointer}
+.list tr:hover td{background:var(--bg2)}
+.list .cp{color:var(--tx2)}
+.foot{grid-column:1/4;border-top:1px solid var(--rule);font-size:10.5px;color:var(--tx3);padding:0 14px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.close{float:right;font-size:12px;color:var(--tx2);border:1px solid var(--rule2);padding:3px 10px}
+.close:hover{color:var(--hi);border-color:var(--tx2)}
+.lensbar{display:none}
+dialog{max-width:760px;width:calc(100% - 32px);background:var(--bg2);color:var(--tx);border:1px solid var(--rule2);padding:20px 24px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{margin:0 0 10px;font-size:16px;color:var(--hi)}
+dialog td{border-top:1px solid var(--rule);padding:6px 8px;font-size:12px;vertical-align:top}
+dialog td:first-child{white-space:nowrap;color:var(--hi)}
+.mockt{color:var(--amb)}
+@media (max-width:760px){
+  .app{grid-template-columns:1fr;grid-template-rows:44px 1fr auto}
+  .top .nm span,.top .scope,.top .cmp{display:none}
+  .left{display:none}
+  .mid{border-right:none}
+  .maphead b{font-size:17px}
+  .zoom button{width:44px;height:40px}
+  .foot{display:none}
+  .lensbar{display:flex;grid-row:3;overflow-x:auto;border-top:1px solid var(--rule);background:var(--bg);scrollbar-width:none}
+  .lensbar button{flex:0 0 auto;padding:0 14px;height:52px;font-size:13px;border-right:1px solid var(--rule);display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+  .lensbar button small{font-size:10px;color:var(--tx3)}
+  .lensbar button.on{color:var(--amb);box-shadow:inset 0 2px 0 var(--amb)}
+  .lensbar button.hold{color:var(--tx3)}
+  .right{position:fixed;left:0;right:0;bottom:53px;top:30vh;background:var(--bg);border-top:1px solid var(--rule2);transform:translateY(calc(100% + 70px));transition:transform .22s ease;z-index:5}
+  .right.open{transform:none}
+  .right .empty{display:none}
+  .ph{padding:12px 16px}
+  .kv div{padding:8px 10px 8px 16px}
+  .blk{padding:12px 16px}
+  .lt td.b{width:70px;padding:0 8px}
+  .lt td.f{display:none}
+  .close{padding:8px 14px;font-size:13px}
+  .top .help{margin-left:auto;width:52px}
+  .scale{transform:scale(.6);transform-origin:left bottom}
+  .blk h3 span+span{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="nm">360°大学選択 <span>大阪府 78キャンパス</span></div>
+    <div class="scope">このアプリは大学の中身ではなく、周りの暮らしだけを見るものです</div>
+    <div class="cmp">比較リスト <b class="mono" id="cmpN">0/6</b></div>
+    <button class="help" id="helpBtn" aria-label="式と出典">?</button>
+  </header>
+  <nav class="left" aria-label="レンズ">
+    <div class="cap"><span>レンズ</span><span>15</span></div>
+    <div id="lensList"></div>
+    <div class="hist" id="hist"></div>
+  </nav>
+  <main class="mid">
+    <canvas id="map"></canvas>
+    <div class="maphead" id="maphead"></div>
+    <div class="scale" id="scale"></div>
+    <div class="zoom"><button id="zin" aria-label="拡大">+</button><button id="zout" aria-label="縮小">−</button><button id="zfit" aria-label="全体" style="font-size:11px">全体</button></div>
+    <div class="tip" id="tip"></div>
+  </main>
+  <aside class="right" id="right"></aside>
+  <nav class="lensbar" id="lensbar" aria-label="レンズ"></nav>
+  <div class="foot mono" id="foot"></div>
+</div>
+<dialog id="help"></dialog>
+<script src="../lib/hexmap.js"></script>
+<script src="../data/osaka_pop_h3r8.js"></script>
+<script src="../data/campus_sample.js"></script>
+<script src="../data/cells_counts.js"></script>
+<script src="../lib/campus.js"></script>
+<script src="../lib/campusmap.js"></script>
+<script>
+const K = window.CAMPUS, $ = (s) => document.querySelector(s);
+const mobile = () => matchMedia("(max-width:760px)").matches;
+let lens = K.lens("meshi"), compare = new Set();
+const CC = window.CELL_COUNTS;
+const GREY = ["#1b1d20", "#24272b", "#2f3338", "#3d4248", "#4f555c"];
+function cellStyle(cell, L) {
+  if (cell.kind === 0) return null;
+  if (cell.kind === 2) return { fill: "#15161a", scale: 0.9 };
+  const cnt = CC[L.id];
+  let k;
+  if (cnt) { const n = cnt[cell.h3] || 0, th = L.id === "meshi" ? [1, 3, 10, 30] : [1, 2, 4, 8]; k = n >= th[3] ? 4 : n >= th[2] ? 3 : n >= th[1] ? 2 : n >= th[0] ? 1 : 0; }
+  else { const d = cell.dens; k = d > 10000 ? 4 : d > 5000 ? 3 : d > 2000 ? 2 : d > 300 ? 1 : 0; }
+  return { fill: GREY[k], scale: 0.86 };
+}
+const SPK = ["#5d636c", "#7e858e", "#a3a9b1", "#c9cdd3", "#eef0f3"];
+const spikeH = (s) => (s == null ? 4 : 6 + s * 0.78);
+function drawCampus(ctx, c, x, y, s, sel, hov, view) {
+  const z = Math.min(1.1, Math.max(0.8, view.s / view.s0 * 0.8));
+  const h = spikeH(s) * z, st = K.step(s);
+  const col = s == null ? "#3d4248" : SPK[st];
+  ctx.save();
+  ctx.strokeStyle = sel ? "#e3b341" : col; ctx.lineWidth = sel ? 3 : 2;
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - h); ctx.stroke();
+  ctx.fillStyle = sel ? "#e3b341" : col;
+  if (lens.reverse) { ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y - h, 3, 0, 7); ctx.fillStyle = "#111214"; ctx.fill(); ctx.stroke(); }
+  else { ctx.fillRect(x - 3, y - h - 1.5, 6, 3); }
+  ctx.fillStyle = "#8a9099"; ctx.fillRect(x - 2.5, y - 0.5, 5, 1);
+  if (hov && !sel) { ctx.strokeStyle = "#eef0f3"; ctx.lineWidth = 1; ctx.strokeRect(x - 6, y - h - 6, 12, h + 9); }
+  ctx.restore();
+}
+function drawRings(ctx, x, y, r5, r10, c) { // 照準
+  ctx.save(); ctx.strokeStyle = "#e3b341"; ctx.lineWidth = 1;
+  ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.arc(x, y, r10, 0, 7); ctx.stroke();
+  ctx.setLineDash([]); ctx.beginPath(); ctx.arc(x, y, r5, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - r10 - 14, y); ctx.lineTo(x - r5 + 4, y); ctx.moveTo(x + r5 - 4, y); ctx.lineTo(x + r10 + 14, y);
+  ctx.moveTo(x, y + r5 - 4); ctx.lineTo(x, y + r10 + 14); ctx.stroke();
+  ctx.font = "500 10.5px 'IBM Plex Mono'"; ctx.fillStyle = "#e3b341";
+  ctx.fillText("500m", x - r5 * 0.7 - 30, y + r5 * 0.7 + 10); ctx.fillText("1km", x + r10 + 3, y - 4);
+  ctx.fillText(`${c.lat.toFixed(4)}N ${c.lon.toFixed(4)}E`, x + r10 + 3, y + 12);
+  ctx.restore();
+}
+function drawLabels(ctx, list, sel, view) {
+  const big = view.s / view.s0 > 2, placed = [];
+  ctx.save(); ctx.font = "500 11px 'IBM Plex Sans JP'"; ctx.textBaseline = "middle";
+  const order = [...list].sort((a, b) => (b.c === sel) - (a.c === sel) || (lens.scores[b.c.i] ?? -1) - (lens.scores[a.c.i] ?? -1));
+  for (const it of order) {
+    const s = lens.scores[it.c.i];
+    if (!(it.c === sel || (big && s != null && s >= 70))) continue;
+    const t = K.short(it.c) + "  " + (s ?? "—"), w = ctx.measureText(t).width;
+    const x = it.p[0] + 7, y = it.p[1] - spikeH(s) * Math.min(1.1, Math.max(0.8, view.s / view.s0 * 0.8));
+    const box = [x - 2, y - 8, x + w + 6, y + 8];
+    if (placed.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+    placed.push(box);
+    ctx.fillStyle = "rgba(17,18,20,.85)"; ctx.fillRect(box[0], box[1], box[2] - box[0], 16);
+    ctx.fillStyle = it.c === sel ? "#e3b341" : "#c9cdd3"; ctx.fillText(t, x + 2, y);
+  }
+  ctx.restore();
+}
+const map = CampusMap({
+  canvas: $("#map"), lens, cellStyle, drawCampus, drawRings, drawLabels, hitHeight: spikeH,
+  background: (g, v) => { g.fillStyle = "#111214"; g.fillRect(0, 0, v.w, v.h); },
+  afterCells: () => {},
+  insets: () => (mobile() ? { t: 70, r: 12, b: 20, l: 12 } : { t: 70, r: 40, b: 50, l: 40 }),
+  focusPoint: () => { const v = map.hm.view; return mobile() ? [v.w / 2, v.h * 0.22] : [v.w / 2, v.h / 2]; },
+  onSelect: (c) => { renderRight(c); if (c && mobile()) map.focus(c, 5); },
+  onHover: (c, e) => {
+    const t = $("#tip"); if (!c) { t.style.display = "none"; return; }
+    const r = $("#map").getBoundingClientRect();
+    t.textContent = `${K.name(c)}  ${lens.name} ${lens.scores[c.i] ?? "—"}`;
+    t.style.left = e.clientX - r.left + "px"; t.style.top = e.clientY - r.top + "px"; t.style.display = "block";
+  },
+});
+$("#zin").onclick = () => map.hm.zoomBy(1.5); $("#zout").onclick = () => map.hm.zoomBy(1 / 1.5); $("#zfit").onclick = () => map.reset();
+
+function renderLenses() {
+  $("#lensList").innerHTML = K.LENSES.map((L) => `<button class="lens ${L.id === lens.id ? "on" : ""} ${L.status === "保留" ? "hold" : ""}" data-id="${L.id}"><span class="no mono">${String(L.no).padStart(2, "0")}</span><span class="nmx">${L.name}${L.reverse ? " ↑注意" : ""}</span><span class="st">${L.status === "実測" ? "" : K.STATUS[L.status]}</span></button>`).join("");
+  $("#lensbar").innerHTML = K.LENSES.map((L) => `<button class="${L.id === lens.id ? "on" : ""} ${L.status === "保留" ? "hold" : ""}" data-id="${L.id}"><small class="mono">${String(L.no).padStart(2, "0")}${L.status === "実測" ? "" : " " + K.STATUS[L.status]}</small>${L.name}</button>`).join("");
+  document.querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => setLens(b.dataset.id)));
+}
+function setLens(id) {
+  const L = K.lens(id);
+  if (L.status === "保留") { openHelp(id); return; }
+  lens = L; map.setLens(L); renderLenses(); renderHead(); renderRight(map.selected);
+}
+function renderHead() {
+  $("#maphead").innerHTML = `<b>${String(lens.no).padStart(2, "0")} ${lens.name}</b>${lens.reverse ? '<span class="rev">高いほど注意（他のレンズと向きが逆）</span>' : "棒の高さ＝府内78キャンパス中の分位"}${lens.status === "実測" ? "" : ` <span class="mockt">／${K.STATUS[lens.status]}</span>`}`;
+  $("#scale").innerHTML = [0, 25, 50, 75, 100].map((v) => `<div><i style="height:${(6 + v * 0.78) * 0.8}px;background:${SPK[K.step(v)]}"></i><span class="mono">${v}</span></div>`).join("") + `<div style="align-items:flex-start;margin-left:6px">背景＝${CC[lens.id] ? (lens.id === "meshi" ? "六角形ごとの飲食の数" : "六角形ごとの安い店の数") : "人口密度（2020）"}</div>`;
+  // 分布（凡例を兼ねる）
+  const v = lens.scores, bins = new Array(10).fill(0);
+  v.forEach((s) => s != null && bins[Math.min(9, Math.floor(s / 10))]++);
+  const mx = Math.max(...bins, 1);
+  $("#hist").innerHTML = `<div class="cap" style="padding:0 0 6px"><span>分布（${lens.name}）</span><span class="mono">n=${v.filter((x) => x != null).length}</span></div>
+    <svg viewBox="0 0 200 84" preserveAspectRatio="none">${bins.map((b, i) => `<rect x="${i * 20 + 1}" y="${70 - (b / mx) * 64}" width="18" height="${(b / mx) * 64}" fill="${SPK[Math.floor(i / 2)]}"/>`).join("")}<line x1="0" x2="200" y1="70.5" y2="70.5" stroke="#3a3d43"/><text x="0" y="82" fill="#5d636c" font-size="9" font-family="IBM Plex Mono">0</text><text x="186" y="82" fill="#5d636c" font-size="9" font-family="IBM Plex Mono">100</text></svg>
+    <p>${lens.formula}</p>`;
+}
+function bar(s, med, on) {
+  if (s == null) return `<div class="bar na"></div>`;
+  return `<div class="bar ${on ? "on" : ""}"><i style="width:${s}%"></i>${med != null ? `<span class="md" style="left:${med}%"></span>` : ""}</div>`;
+}
+function renderRight(c) {
+  const el = $("#right");
+  el.classList.toggle("open", !!c);
+  $("#cmpN").textContent = compare.size + "/6";
+  if (!c) {
+    const rows = [...K.C].sort((a, b) => a.univ.localeCompare(b.univ, "ja") || a.campus.localeCompare(b.campus, "ja"));
+    el.innerHTML = `<div class="empty"><div class="ph"><div class="cond"><span>一覧</span><span>五十音順</span><span>値＝${lens.name}の分位</span></div><h2>キャンパスを選んでください<small>地図の棒か、下の行を押すと生活パネルが開きます。並びは順位ではありません。</small></h2></div>
+      <div class="blk"><table class="list">${rows.map((x) => `<tr data-i="${x.i}"><td>${x.univ} <span class="cp">${x.campus.replace(/キャンパス.*/, "")}</span></td><td class="b">${bar(lens.scores[x.i], lens.median, false)}</td><td class="s mono">${lens.scores[x.i] ?? "—"}</td></tr>`).join("")}</table></div></div>`;
+    el.querySelectorAll("tr[data-i]").forEach((r) => (r.onclick = () => { const x = K.C[+r.dataset.i]; map.select(x); map.focus(x, 6); }));
+    return;
+  }
+  const lt = K.LENSES.map((L) => {
+    const s = L.scores[c.i];
+    return `<tr class="${L.id === lens.id ? "on" : ""}" data-l="${L.id}"><td class="n mono">${String(L.no).padStart(2, "0")}</td><td class="l">${L.name}${L.reverse ? " ↑" : ""}</td><td class="b">${bar(s, L.median, L.id === lens.id)}</td><td class="s mono">${s ?? "—"}</td><td class="f">${s == null ? K.STATUS[L.status] + "：" : ""}${L.fact(c)}</td></tr>`;
+  }).join("");
+  const det = lens.id === "meshi" ? Object.entries(c.meshi_genres || {}).map(([k, v]) => `<tr><td>${k}</td><td class="mono">${v}</td></tr>`).join("")
+    : lens.id === "yasu" ? Object.entries(c.yasu).map(([k, v]) => `<tr><td>${k}</td><td class="mono">${v}</td></tr>`).join("") : `<tr><td>${lens.fact(c)}</td><td></td></tr>`;
+  const prof = c.profile || [], zmin = Math.min(...prof), zmax = Math.max(...prof), H = 60;
+  const pts = prof.map((z, i) => `${(i / (prof.length - 1)) * 400},${H - ((z - zmin) / Math.max(5, zmax - zmin)) * (H - 10) - 5}`).join(" ");
+  el.innerHTML = `<div class="ph"><button class="close" id="closeBtn">閉じる</button><div class="cond mono"><span>範囲 r=500m / 1km</span><span>OSM 2026-11-27</span><span>分位 n=${K.C.length}</span></div>
+      <h2>${c.univ}<small>${c.campus || "—"}　${c.city}</small></h2></div>
+    <div class="kv"><div>最寄り駅<b>${c.station}</b></div><div>距離（直線）<b class="mono">${K.km(c.st_dist)}</b></div><div>乗降客数（目安）<b class="mono">${K.fmt(c.st_p2023)}</b></div><div>繁華駅<b>${c.hub} <span class="mono" style="font-weight:400;font-size:12px">${K.km(c.hub_dist)}</span></b></div></div>
+    <div class="actions"><button id="cmp" aria-pressed="${compare.has(c.i)}">${compare.has(c.i) ? "✓ 比較リストに入れた" : "+ 比較リストに入れる"}</button><span class="mono">${compare.size}/6</span></div>
+    <div class="blk"><h3><span>15レンズ（府内分位・目盛り＝中央値）</span><span>根拠の数字</span></h3><table class="lt mono">${lt}</table></div>
+    <div class="blk"><h3><span>内訳：${String(lens.no).padStart(2, "0")} ${lens.name}</span><span>${K.STATUS[lens.status]}</span></h3><table class="dt">${det}</table><div class="formula">${lens.formula}</div></div>
+    <div class="blk prof"><h3><span>駅→キャンパスの標高（直線・20m刻み）</span><span class="mono">上り ${c.climb}m / 最大 ${c.grade ?? "—"}%</span></h3>
+      <svg viewBox="0 0 400 ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#c9cdd3" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>
+      <div class="pl mono"><span>${c.station} ${c.z_st}m</span><span>${K.km(c.st_dist)}</span><span>キャンパス ${c.z_cp}m</span></div></div>
+    <div class="blk"><h3><span>バッジ（事実）</span></h3><table class="bt">${K.badges(c).map((b) => `<tr><td>${b.name}</td><td class="${b.dummy ? "dm" : ""}">${b.text}<small>${b.note}</small></td></tr>`).join("")}</table></div>
+    <div class="blk"><h3><span>近くの店・施設（距離順 最大8）</span><span>OpenStreetMap</span></h3><table class="nt">${c.near.map((n) => `<tr><td>${n.name}</td><td>${n.cat}</td><td class="mono">${K.km(n.d)}</td></tr>`).join("") || "<tr><td>1km内に名前つきの登録なし</td></tr>"}</table></div>
+    <div class="note">${K.NOTICE}</div>`;
+  el.querySelectorAll("tr[data-l]").forEach((r) => (r.onclick = () => setLens(r.dataset.l)));
+  $("#closeBtn").onclick = () => map.select(null);
+  $("#cmp").onclick = () => { compare.has(c.i) ? compare.delete(c.i) : compare.size < 6 && compare.add(c.i); renderRight(c); };
+  el.scrollTop = 0;
+}
+function openHelp(id) {
+  const d = $("#help");
+  d.innerHTML = `<button class="close" onclick="this.closest('dialog').close()">閉じる</button><h2>式と出典</h2><p>${K.SCOPE}。スコアは府内${K.C.length}キャンパス中の分位（0〜100）。総合点・総合順位は作りません。<span class="mockt">フェーズ0モックの仮の式です。</span></p>
+    <table>${K.LENSES.map((L) => `<tr ${L.id === id ? 'style="background:#1e2024"' : ""}><td>${String(L.no).padStart(2, "0")} ${L.name}</td><td>${K.STATUS[L.status]}</td><td>${L.formula}</td></tr>`).join("")}</table><p style="font-size:11px">出典：${K.SOURCE}</p>`;
+  d.showModal();
+}
+$("#helpBtn").onclick = () => openHelp();
+$("#foot").textContent = "出典 " + K.SOURCE;
+renderLenses(); renderHead(); renderRight(null);
+const m = location.hash.match(/c=(\d+)/);
+if (m) { const c = K.C[+m[1]]; map.select(c); map.focus(c, mobile() ? 5 : 6); }
+</script>
+</body>
+</html>
