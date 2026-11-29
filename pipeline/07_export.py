@@ -3,6 +3,8 @@
 - campuses.json：78キャンパスの場所・全レンズの分位と内訳・バッジ5点・近くの店（最大8）・式・出典
 - places.json：どこかのキャンパスから1km以内の店舗・施設（地図の輪の中の点、学内は区別して持つ）
 - cells.json：六角形の盤（05）に、レンズごとの「六角形内の件数」と標高を足したもの
+- lines.json：寄った地図に細く描く幹線道路・鉄道と駅（06 の出力、キャンパスから1.5km以内）＝フェーズ2
+フェーズ2で足したもの：大学名の読み（univ_yomi.csv）、レンズごとの主な軒数（0軒の誤読対策）、一言要約、夜の明るさの新しい式
 使い方：python3 -I pipeline/07_export.py
 """
 from __future__ import annotations
@@ -18,7 +20,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import h3  # noqa: E402
 from common import INT, OUT, RAW  # noqa: E402
-from lenses import LENSES, compute  # noqa: E402
+from lenses import COUNT_OF, LENSES, compute  # noqa: E402
 
 sc = __import__("04_campus_scores")
 sl = __import__("06_slope")
@@ -51,7 +53,7 @@ def osm_date():
 def source_line(d):
     return (f"© OpenStreetMap contributors（ODbL 1.0、{d}時点）／国土数値情報「学校」P29（2023年）・「駅別乗降客数」S12（2023年）・"
             "「行政区域」N03（2025年）を加工（CC BY 4.0）／国土地理院 数値標高モデル DEM10B を加工／e-Stat「令和2年国勢調査」"
-            "（総務省統計局）を加工。人流オープンデータ（国土交通省、2019年）は保留中の「夜の明るさ」の検討だけに使い、数字には使っていない")
+            "（総務省統計局）を加工／「全国の人流オープンデータ」（国土交通省、2019年）を加工（夜の明るさ・マイレンズの材料1つだけ）")
 
 
 def sources(d):
@@ -62,7 +64,8 @@ def sources(d):
         dict(k="行政区域", text="国土数値情報「行政区域」N03（2025年）を加工（CC BY 4.0）"),
         dict(k="標高", text="国土地理院 数値標高モデル（DEM10B、地理院タイル）を加工"),
         dict(k="人口", text="政府統計の総合窓口（e-Stat）「令和2年国勢調査」小地域（年齢5歳階級）・500mメッシュ（人口及び世帯）を加工（総務省統計局）"),
-        dict(k="人流", text="「全国の人流オープンデータ」（国土交通省）2019年。夜の明るさ（保留）の検討にだけ使い、画面の数字には使っていない"),
+        dict(k="人流", text="「全国の人流オープンデータ」（国土交通省）2019年・平日・深夜1〜4時の1kmメッシュ滞在人口を加工。夜の明るさ（30%分）と、マイレンズの材料「深夜に外から来ている人」だけに使う"),
+        dict(k="読み", text="大学名の読みは各大学の名称の読みを手入力（pipeline/univ_yomi.csv）。五十音順の並びにだけ使う"),
     ]
 
 
@@ -120,7 +123,8 @@ def parts_of(L, c, kur):
         return [["道のり", km(c.route_len)], ["直線", km(c.straight_m)],
                 ["乗降客数（目安）", fmt_n(c.st_riders) + "人/日"], ["路線", f"{c.st_lines}"], ["駅", c.station]]
     if i == "yoru":
-        return [["状態", "式見直し中（数字を出さない）"]]
+        return [["500m内の深夜営業の店", f"{c.late_500}軒"], ["深夜に外から来ている人（1kmメッシュ）", "—" if pd.isna(c.night_outside) else f"{int(c.night_outside):,}人"],
+                ["参考：1km内の深夜営業の店", f"{c.late_1000}軒"]]
     if i == "saka":
         return [["累積上り", f"{c.climb:.0f}m"], ["最大の上り勾配（100m）", f"{c.grade_max:.0f}%"],
                 ["累積下り", f"{c.descent:.0f}m"], ["道のり", km(c.route_len)],
@@ -152,7 +156,7 @@ def fact_of(L, c, kur):
         "hitori": f"1km内 スーパー{g10(['スーパー'])}・コンビニ{g10(['コンビニ'])}・ランドリー{g10(['コインランドリー'])}・医療と薬{g10(['病院','診療所','薬局','ドラッグストア'])}",
         "asobi": f"1km内 {c.asobi_n}軒・{c.asobi_types}種類",
         "kayoi": f"{c.station}駅から道のり{km(c.route_len)}・{c.st_lines}路線",
-        "yoru": "式見直し中",
+        "yoru": f"500m内の深夜営業の店 {c.late_500}軒・深夜の外来 " + ("—" if pd.isna(c.night_outside) else f"{int(c.night_outside):,}人"),
         "saka": f"{c.station}駅から上り{c.climb:.0f}m・最大{c.grade_max:.0f}%" + ("" if c.route_ok else "（直線での概算）"),
         "gakusei": f"2km内の他大学 {c.others2k}・20代 {c.r20s}%",
         "kuruma": f"{sum(kur.values())}/5を満たす" + ("：" + "・".join(k for k, v in kur.items() if v) if any(kur.values()) else ""),
@@ -178,6 +182,18 @@ def badges(c):
         dict(id="uchiage", name="打ち上げ", text=f"繁華駅 {c.hub}（{km(c.hub_dist)}）・駅前500m内 飲食{c.hub_food500}・居酒屋{c.hub_izakaya500}",
              note="直線距離。繁華駅の式は「？」"),
     ]
+
+
+def summary(c):
+    """カードの一言要約。評価の言葉は使わず、数えた事実を2〜3つ並べる（閾値は「？」に書く）"""
+    a = [f"500m内にごはん屋{c.meshi_n}軒" if c.meshi_n else "500m内にごはん屋の登録なし"]
+    a.append("駅からほぼ平ら" if c.climb < 5 else f"駅から上り{c.climb:.0f}m")
+    a.append(f"繁華駅の{c.hub}まで{km(c.hub_dist)}")
+    return "・".join(a)
+
+
+SUMMARY_RULE = ("一言要約は、500m内の飲食の軒数・最寄り駅からの累積上り（5m未満は「ほぼ平ら」）・繁華駅までの直線距離を並べたもの。"
+                "「歩いて○分」は道のり÷80m（不動産の表示と同じ基準）を切り上げたもの")
 
 
 def dem_cells(cells):
@@ -215,6 +231,10 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     d = osm_date()
     df, st = build_df()
+    yomi = pd.read_csv(Path(__file__).resolve().parent / "univ_yomi.csv").set_index("univ").yomi
+    miss = sorted(set(df.univ) - set(yomi.index))
+    if miss:
+        raise SystemExit(f"univ_yomi.csv に読みが無い大学: {miss}")
     S = compute(df)
     kur = S.pop("_kuruma_detail")
     places = pd.read_parquet(INT / "places.parquet")
@@ -226,7 +246,7 @@ def main():
         lens_out.append(dict(id=L["id"], no=L["no"], name=L["name"], group=L["group"], status=L.get("status", "正式"),
                              reverse=bool(L.get("reverse")), r=L["r"], formula=L["formula"],
                              median=v[len(v) // 2] if v else None,
-                             cats=L["cats"] if isinstance(L["cats"], list) else "BAITO"))
+                             cats=L["cats"], count=dict(zip(("col", "label", "unit"), COUNT_OF[L["id"]])) if L["id"] in COUNT_OF else None))
     import geopandas as gpd
     gr = gpd.read_parquet(INT / "grounds.parquet").set_index("osm")
 
@@ -242,7 +262,7 @@ def main():
     for k, c in df.iterrows():
         kd = kur.loc[k].to_dict()
         camp.append(dict(
-            id=int(c.id), univ=c.univ, campus=c.campus, city=c.city, address=c.address,
+            id=int(c.id), univ=c.univ, yomi=yomi[c.univ], campus=c.campus, city=c.city, address=c.address,
             lon=round(c.lon, 5), lat=round(c.lat, 5), source=c.source,
             ground=dict(osm=c.ground, name=c.ground_name, ha=c.ground_ha, how=c.ground_how, ring=ground_ring(c.ground)),
             in_campus_n=int(c.in_campus_n),
@@ -255,7 +275,8 @@ def main():
             scores={L["id"]: (None if pd.isna(S[L["id"]].iloc[k]) else int(S[L["id"]].iloc[k])) for L in LENSES},
             facts={L["id"]: fact_of(L, c, kd) for L in LENSES},
             parts={L["id"]: parts_of(L, c, kd) for L in LENSES},
-            badges=badges(c), near=near_list(places, c),
+            badges=badges(c), near=near_list(places, c), summary=summary(c), walk_min=int(math.ceil(c.route_len / 80)),
+            n={k: int(c[v[0]]) for k, v in COUNT_OF.items()},
         ))
     meta = dict(generated=pd.Timestamp.now(tz="Asia/Tokyo").strftime("%Y-%m-%d"), osm_date=d, n=len(camp),
                 scope=SCOPE, notice=NOTICE, sources=sources(d), source_line=source_line(d), hub_rule=sc.HUB_RULE,
@@ -265,8 +286,10 @@ def main():
                 pct_rule="分位＝府内のキャンパスのうち、その値以下のキャンパスの割合（同値は平均順位）を0〜100にしたもの。順位ではない",
                 corrections=pd.read_csv(Path(__file__).resolve().parent / "campus_corrections.csv", dtype=str).fillna("")
                 [["action", "p29_name", "p29_campus", "new_univ", "new_campus", "reason", "evidence"]].to_dict("records"),
+                late_rule=sc.LATE_RULE, summary_rule=SUMMARY_RULE,
                 held=[dict(id="shuden", name="終電逃し耐性",
-                           why="OSM の opening_hours の充足率が対象業態で29.0%しかなく、営業時間で数えると登録の有無を測ってしまうため、フェーズ2送り")])
+                           why="OSM の opening_hours の充足率が対象業態で29.0%しかなく、終電の時刻のデータも無い。営業時間で数えると登録の有無を測ってしまうため作らない。"
+                               "マイレンズの「作れない軸」に代わりの材料を出している")])
     (OUT / "campuses.json").write_text(json.dumps(clean(dict(meta=meta, lenses=lens_out, campuses=camp)), ensure_ascii=False,
                                                   separators=(",", ":"), allow_nan=False))
     # places.json：どこかのキャンパスから1km以内
@@ -276,10 +299,11 @@ def main():
     p = places[keep].reset_index(drop=True)
     cats = sorted(p.cat.unique())
     ci = {k: i for i, k in enumerate(cats)}
-    rows = [[round(a, 5), round(b, 5), ci[k], (n if isinstance(n, str) else ""), (-1 if pd.isna(ic) else int(ic))]
-            for a, b, k, n, ic in zip(p.lon, p.lat, p.cat, p.name, p.in_campus)]
+    late = [int(sc.is_late(k, o, n, b)) for k, o, n, b in zip(p.cat, p.opening_hours, p.name, p.brand)]
+    rows = [[round(a, 5), round(b, 5), ci[k], (n if isinstance(n, str) else ""), (-1 if pd.isna(ic) else int(ic)), lt]
+            for a, b, k, n, ic, lt in zip(p.lon, p.lat, p.cat, p.name, p.in_campus, late)]
     (OUT / "places.json").write_text(json.dumps(dict(
-        meta=dict(osm_date=d, fields=["lon", "lat", "cat", "name", "in_campus(キャンパスid、-1=学外)"],
+        meta=dict(osm_date=d, fields=["lon", "lat", "cat", "name", "in_campus(キャンパスid、-1=学外)", "late(深夜営業の店=1、式は campuses.json の meta.late_rule)"],
                   note="どこかのキャンパスから1km以内の店舗・施設（学内を含む。in_campus で区別）"),
         cats=cats, p=rows), ensure_ascii=False, separators=(",", ":")))
     # cells.json
@@ -293,6 +317,8 @@ def main():
         cats_ = L["cats"]
         if cats_ == "BAITO":
             q = allp[~allp.cat.isin(sc.NOT_BAITO)]
+        elif cats_ == "LATE":
+            q = allp[[sc.is_late(k, o, n, b) for k, o, n, b in zip(allp.cat, allp.opening_hours, allp.name, allp.brand)]]
         elif cats_:
             q = allp[allp.cat.isin(cats_)]
         else:
@@ -307,7 +333,17 @@ def main():
     grid["meta"]["counts"] = "レンズごとの六角形内の件数（学内を除く）。cells と同じ並び"
     grid["meta"]["elev"] = "六角形の中心の標高 m（国土地理院 DEM10B zoom12）"
     (OUT / "cells.json").write_text(json.dumps(grid, ensure_ascii=False, separators=(",", ":")))
-    for f in ["campuses.json", "places.json", "cells.json"]:
+    lines = json.loads((INT / "lines.json").read_text())
+    stx = st[["name", "lon", "lat", "p2023"]]
+    near_st = np.zeros(len(stx), bool)
+    for c in camp:
+        near_st |= np.hypot(*sc.xy(stx.lon, stx.lat, c["lon"], c["lat"])) <= 1500
+    (OUT / "lines.json").write_text(json.dumps(dict(
+        meta=dict(osm_date=d, note="寄った地図に細く描く線。どこかのキャンパスから1.5km以内。kind: hw=高速道路 major=国道・主要道 minor=県道など rail=鉄道",
+                  stations="S12（2023年）の駅グループ。キャンパスから1.5km以内"),
+        lines=lines, stations=[[r.name, round(r.lon, 5), round(r.lat, 5)] for r in stx[near_st].itertuples()]),
+        ensure_ascii=False, separators=(",", ":")))
+    for f in ["campuses.json", "places.json", "cells.json", "lines.json"]:
         print(f, f"{(OUT / f).stat().st_size / 1024:.0f}KB")
     print(len(camp), "campuses;", len(rows), "places;", len(grid["cells"]), "cells")
     print(pd.DataFrame({L["id"]: S[L["id"]] for L in LENSES}).assign(n=df.univ + df.campus).head(10).to_string())

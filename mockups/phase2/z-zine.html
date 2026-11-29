@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Z 学生のZINE</title>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#fafaf7;--ink:#161616;--ink2:#5f5f5a;--ink3:#9d9d96;--shu:#d2452b;--line:#e4e3dc}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 "Zen Kaku Gothic New",sans-serif}
+.num{font-variant-numeric:tabular-nums}
+header{padding:20px 20px 8px}header .k{font-size:11px;color:var(--ink2);letter-spacing:.04em}header h1{font:900 30px/1.15 "Zen Kaku Gothic New";margin:6px 0 4px}
+header p{margin:0;font-size:12px;color:var(--ink2)}
+.lens{display:flex;gap:16px;padding:12px 20px;overflow:auto;font-size:13px;white-space:nowrap}.lens span{color:var(--ink3)}.lens b{border-bottom:2px solid var(--shu)}
+.card{padding:24px 20px 26px;border-top:1px solid var(--line)}
+.card .u{font:900 26px/1.2 "Zen Kaku Gothic New";margin:0}.card .c{font-size:13px;color:var(--ink2);margin-top:2px}
+.card .s{font:500 16px/1.7 "Shippori Mincho",serif;margin:12px 0 14px}
+.card .n{display:flex;gap:20px;font-size:12px;color:var(--ink2)}.card .n b{display:block;font:700 22px "Zen Kaku Gothic New";color:var(--ink)}.card .n b.z{font-size:15px;color:var(--ink3)}
+.card .row{display:flex;justify-content:space-between;align-items:flex-start}
+.shelf{border:1.5px solid var(--ink);background:none;font:inherit;font-size:12px;height:36px;padding:0 12px;border-radius:18px}
+.shelf.on{background:var(--ink);color:var(--paper)}
+.more{display:inline-block;margin-top:14px;font-size:13px;color:var(--ink);border-bottom:1px solid var(--ink)}
+nav.tab{position:fixed;left:12px;right:12px;bottom:12px;display:grid;grid-template-columns:repeat(4,1fr);background:var(--ink);border-radius:28px;height:56px}
+nav.tab a{display:flex;align-items:center;justify-content:center;font-size:12.5px;color:#9d9d96}nav.tab a.on{color:#fff;font-weight:700}
+main{padding-bottom:84px}
+.sent{padding:8px 20px 20px;font:500 20px/2.1 "Shippori Mincho",serif}
+.sent .slot{font:700 17px "Zen Kaku Gothic New";border-bottom:2px solid var(--shu);padding:0 2px;white-space:nowrap}
+.sent .add{font:500 14px "Zen Kaku Gothic New";color:var(--ink2);border:1px dashed var(--ink3);padding:2px 8px;border-radius:14px;white-space:nowrap}
+.fx{margin:0 20px;padding:12px 0;border-top:1px solid var(--line);font-size:12px;color:var(--ink2)}
+.pal{padding:6px 20px}.pal h3{font-size:12px;color:var(--ink2);font-weight:500;margin:14px 0 6px}.pal div{display:flex;flex-wrap:wrap;gap:8px}
+.pal button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;height:36px;padding:0 12px;border-radius:18px}.pal button.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.cant{padding:22px 20px;border-top:1px solid var(--line)}.cant h3{margin:0;font:900 19px "Zen Kaku Gothic New";text-decoration:line-through;text-decoration-color:var(--shu);text-decoration-thickness:2px}
+.cant p{margin:6px 0 10px;font:500 14px/1.7 "Shippori Mincho",serif;color:var(--ink2)}.cant .alt{font-size:13px}.cant .alt a{border-bottom:1px solid var(--shu);margin-right:12px}
+</style></head><body>
+<main id="m"></main><nav class="tab" id="tab"></nav>
+<script src="mock.js"></script>
+<script>
+(async () => {
+  const M = await window.MOCK;
+  const on = { cards: 1, build: 2, cant: 2 }[M.screen];
+  document.getElementById("tab").innerHTML = ["地図", "さがす", "マイレンズ", "比較"].map((t, i) => `<a class="${i === on ? "on" : ""}">${t}</a>`).join("");
+  const m = document.getElementById("m");
+  if (M.screen === "cards") {
+    m.innerHTML = `<header><div class="k">360°大学選択・大阪の78キャンパス</div><h1>キャンパスの<br>まわりを、めくる。</h1><p>大学の中身ではなく、周りの暮らしだけを見ます。</p></header>
+      <div class="lens"><b>めし</b><span>通いやすさ</span><span>坂道</span><span>安く済む</span><span>夜の明るさ</span><span>＋マイレンズ</span></div>` +
+      M.pick.slice(0, 4).map((c, i) => `<article class="card"><div class="row"><div><p class="u">${c.univ}</p><div class="c">${c.campus || "　"}・${c.st}駅から歩いて${c.min}分</div></div><button class="shelf ${i === 0 ? "on" : ""}">${i === 0 ? "棚にある" : "＋棚"}</button></div>
+        <p class="s">${c.sum}。</p>
+        <div class="n"><span>めし${c.meshiN === 0 ? '<b class="z">0軒</b>' : `<b>${c.meshi}</b>`}</span><span>通いやすさ<b>${c.kayoi}</b></span><span>坂道↑<b>${c.saka}</b></span></div>
+        <a class="more">詳しく見る（報告書）</a></article>`).join("");
+  } else if (M.screen === "build") {
+    m.innerHTML = `<header><div class="k">マイレンズ・この端末だけに保存</div><h1>自分の軸を<br>文にする。</h1></header>
+      <p class="sent">「<span class="slot">自炊で節約</span>」は、キャンパスから<span class="slot">1km</span>のうちの<span class="slot">スーパー</span>を<span class="slot">とても</span>、<span class="slot">100円ショップ</span>を<span class="slot">わりと</span>、<span class="slot">坂の少なさ</span>を<span class="slot">すこし</span>大事にする。 <span class="add">＋材料（あと2つ）</span></p>
+      <div class="fx">式＝(3×分位(スーパー)＋2×分位(100円ショップ)＋1×分位(坂の少なさ))÷6</div>
+      <div class="pal">` + M.ING.slice(0, 3).map(([g, xs]) => `<h3>${g}</h3><div>${xs.map((x) => `<button class="${["スーパー", "100円ショップ"].includes(x) ? "on" : ""}">${x}</button>`).join("")}</div>`).join("") + `</div>`;
+  } else {
+    m.innerHTML = `<header><div class="k">マイレンズ</div><h1>作れない軸。</h1><p>材料が無いものは、計算するふりをしません。</p></header>` +
+      M.CANT.map(([n, why, alt]) => `<div class="cant"><h3>${n}</h3><p>${why}</p>${alt.length ? `<div class="alt">代わりに ${alt.map((a) => `<a>${a}</a>`).join("")}</div>` : ""}</div>`).join("");
+  }
+  window.__ready = true;
+})();
+</script></body></html>

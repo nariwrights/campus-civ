@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -32,6 +33,29 @@ HITORI = ["スーパー", "コンビニ", "コインランドリー", "病院", 
 ASOBI = ["カラオケ", "映画館", "ゲームセンター", "ボウリング", "ライブハウス", "居酒屋・バー"]
 OSHI = ["映画館", "ライブハウス", "劇場", "スタジアム", "アニメ・ホビー", "カラオケ"]
 NOT_BAITO = {"公園", "バス停", "交番・警察", "役所", "公民館", "図書館"}
+# 深夜営業の店（夜の明るさ・マイレンズの材料）。営業時間の登録は対象業態で約3割しかないので、登録があればそれに従い、無ければ業態で決める
+LATE_CATS = ["コンビニ", "居酒屋・バー", "カラオケ", "ネットカフェ", "ファストフード", "ラーメン", "銭湯・サウナ"]
+LATE_DEFAULT = {"コンビニ", "居酒屋・バー", "カラオケ", "ネットカフェ"}
+LATE_CHAINS = re.compile("すき家|松屋|吉野家|なか卯|Sukiya|Matsuya|Yoshinoya|Nakau", re.I)
+LATE_OH = re.compile(r"24/7|00:00-24:00|-\s*(2[4-9]|0[0-5]):\d\d")
+LATE_RULE = ("深夜営業の店＝学外のコンビニ・居酒屋・バー・カラオケ・ネットカフェ・ファストフード・ラーメン・銭湯サウナのうち、"
+             "①OSM に営業時間があれば、24時間営業か0時を過ぎて開いている店だけ ②営業時間が無ければ、コンビニ・居酒屋・バー・カラオケ・"
+             "ネットカフェは数え、ファストフード・ラーメンは深夜営業の多いチェーン（すき家・松屋・吉野家・なか卯）だけ数え、銭湯サウナは数えない。"
+             "実際に開いているかは確かめていない（推定）")
+
+
+def is_late(cat, oh, name, brand):
+    if cat not in LATE_CATS:
+        return False
+    if isinstance(oh, str) and oh.strip():
+        return bool(LATE_OH.search(oh))
+    if cat in LATE_DEFAULT:
+        return True
+    if cat in ("ファストフード", "ラーメン"):
+        return bool(LATE_CHAINS.search(f"{name or ''} {brand or ''}"))
+    return False
+
+
 HUB = dict(min_riders=20_000, min_food=40, km_per_digit=2.0, cap_m=15_000, link_m=500)
 HUB_RULE = ("駅前の街（同名駅を600m、さらに駅どうしを500m以内でつないだまとまり）のうち、2023年の乗降客数の合計が"
             f"{HUB['min_riders']:,}人/日以上で、いずれかの駅から500m内に飲食店・居酒屋（学内を除く）が{HUB['min_food']}軒以上ある街を候補とする。"
@@ -188,9 +212,12 @@ def main():
     tw = towns(st, places)
     tw.to_parquet(INT / "towns.parquet")
     print("駅グループ", len(st), " 駅前の街", len(tw))
-    out_p = places[places.in_campus.isna()]
+    out_p = places[places.in_campus.isna()].copy()
+    out_p["late"] = [is_late(c, o, n, b) for c, o, n, b in zip(out_p.cat, out_p.opening_hours, out_p.name, out_p.brand)]
     px, py = out_p.lon.values, out_p.lat.values
     ms, ages, jr = mesh500(), age_points(), jinryu_2019()
+    ms["m1"] = ms.code.str[:8]
+    res1k = ms.groupby("m1")["pop"].sum()
     allc = cps
     # 特定の駅（帰省・就活のバッジ用）：S12 の駅グループから名前で引く
     def town_of(name):
@@ -256,9 +283,26 @@ def main():
         mm = mesh1(c.lon, c.lat)
         r["mesh1km"] = mm
         r["night_ratio_2019"] = round(float(jr.loc[mm, "night"] / jr.loc[mm, "day"]), 2) if mm in jr.index else None
-        late = p5[p5.opening_hours.fillna("").str.contains(r"24/7|00:00-24:00|2[4-9]:00|0[1-5]:00", regex=True)]
-        r["late_n_500"] = len(late)
-        r["late_candidates_500"] = int(p5.cat.isin(["コンビニ", "ファストフード", "居酒屋・バー", "カラオケ"]).sum())
+        # 夜の明るさ（フェーズ2で作り直し）：案A 深夜の外来滞在、案B 深夜営業の店
+        night = jr.loc[mm, "night"] if mm in jr.index else np.nan
+        # 人流データは10人未満のメッシュを出力しないので、値が無いメッシュは0人とする
+        r["night_outside"] = 0 if np.isnan(night) else round(float(max(0.0, night - res1k.get(mm, 0))))
+        # マイレンズの材料：半径ごと（500m・1km）の量
+        for R in (500, 1000):
+            pr = out_p[dd <= R]
+            r[f"late_{R}"] = int(pr.late.sum())
+            r[f"baito_{R}"] = int((~pr.cat.isin(NOT_BAITO)).sum())
+            r[f"riders_{R}"] = int(st.p2023[sd <= R].sum())
+            r[f"stn_{R}"] = int((sd <= R).sum())
+            bR = pr[pr.cat == "バス停"]
+            r[f"bus_{R}"] = int(bR.name.fillna(bR.osm).nunique())
+            a = ages[ad <= R]
+            r[f"pop_{R}"] = int(a.tot.sum())
+            r[f"r20s_{R}"] = round(float(a.a20.sum() / a.tot.sum() * 100), 1) if a.tot.sum() > 0 else None
+            mR = ms[md <= R]
+            r[f"single20_{R}"] = round(float(mR.single20.sum() / mR.hh.sum() * 100), 1) if mR.hh.sum() > 0 else None
+            r[f"park_ha_{R}"] = r["park_ha"] if R == 1000 else area_ha(areas, "公園", c.lon, c.lat, R)
+            r[f"water_ha_{R}"] = r["water_ha"] if R == 1000 else area_ha(areas, "水辺", c.lon, c.lat, R)
         rows.append(r)
     df = pd.DataFrame(rows)
     df.to_parquet(INT / "raw_scores.parquet")

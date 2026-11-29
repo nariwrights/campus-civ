@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import INT, RAW  # noqa: E402
 
 BBOX = (135.05, 34.25, 135.78, 35.07)
+# フェーズ2：ネットカフェ（amenity=internet_cafe）を足した（夜の明るさ・マイレンズの材料）
 KEYS = ["amenity", "shop", "leisure", "tourism", "cuisine", "brand", "name", "opening_hours",
         "highway", "railway", "public_transport", "natural", "water", "waterway", "landuse", "sport"]
 DRUG = re.compile("マツモトキヨシ|ココカラ|ダイコク|スギ薬局|ウエルシア|サンドラッグ|キリン堂|ツルハ|コクミン|ライフォート|"
@@ -84,6 +85,8 @@ def classify(t: dict) -> str | None:
         return "ボウリング"
     if s in ("anime", "games", "video_games", "music", "comic", "hobby", "collector"):
         return "アニメ・ホビー"
+    if a == "internet_cafe":
+        return "ネットカフェ"
     if l == "fitness_centre":
         return "ジム"
     if a == "public_bath" or l == "sauna":

@@ -2,7 +2,7 @@
 
 分位：府内78キャンパスの中で、その値以下のキャンパスの割合（同値は平均順位）を0〜100の整数にしたもの。
       「上から何番目」ではない。総合点・総合順位は作らない。
-status：正式＝フェーズ1で式を確定／概算＝式は確定だが一部のキャンパスで近似（理由を併記）／保留＝画面には出すが数字は出さない
+status：正式＝式を確定／概算＝式は確定だが材料に推定を含む（理由を式に書く）／保留＝画面には出すが数字は出さない
 """
 from __future__ import annotations
 
@@ -51,9 +51,12 @@ LENSES = [
     dict(id="kayoi", no=7, name="通いやすさ", group="基本", r=None, cats=[],
          formula="0.5×分位（最寄り駅からキャンパスまでの道路に沿った距離の短さ）＋0.3×分位（その駅の乗降客数、2023年）＋"
                  "0.2×分位（その駅の路線数）。最寄り駅は直線で近い5駅のうち道のりが最短の駅"),
-    dict(id="yoru", no=8, name="夜の明るさ", group="基本", r=None, cats=[], status="保留",
-         formula="式見直し中。フェーズ0の式（人流データの深夜÷昼）は、深夜に自宅で寝ている住民が数に入るため「住宅地らしさ」を"
-                 "表してしまうことが分かった。作り直し案は DATA_CHECK.md §14。フェーズ1では数字を出さない"),
+    dict(id="yoru", no=8, name="夜の明るさ", group="基本", r=500, cats="LATE", status="概算",
+         formula="0.7×分位（500m内の深夜営業の店の軒数）＋0.3×分位（深夜に外から来ている人）。"
+                 "深夜営業の店は、営業時間の登録があればそれに従い、無ければ業態で推定する（コンビニ・居酒屋・バー・カラオケ・ネットカフェは数え、"
+                 "ファストフード・ラーメンは深夜営業の多いチェーンだけ）。深夜に外から来ている人は、人流オープンデータ（2019年・平日・深夜1〜4時）の"
+                 "1kmメッシュの滞在人口から常住人口（2020年国勢調査）を引いた数（マイナスと人流の値が無いメッシュは0）。"
+                 "フェーズ1の式（深夜÷昼）は住宅地らしさを表してしまうため作り直した（DATA_CHECK.md §14・§21）"),
     dict(id="saka", no=10, name="坂道しんどさ", group="追加", r=None, cats=[], reverse=True,
          formula="分位（最寄り駅からキャンパスまで、道路に沿った徒歩経路の累積上り）。経路は10m刻みで国土地理院 DEM10B の標高を拾い、"
                  "50mの移動平均でならしてから上りだけを足す。高いほどしんどい（他のレンズと向きが逆）。"
@@ -89,7 +92,7 @@ def compute(df: pd.DataFrame) -> dict[str, pd.Series]:
     S["hitori"] = mix((0.7, pct(df.hitori_n)), (0.3, pct(df.single20_share.fillna(df.single20_share.median()))))
     S["asobi"] = mix((0.6, pct(df.asobi_n)), (0.4, pct(df.asobi_types)))
     S["kayoi"] = mix((0.5, pct(-df.route_len)), (0.3, pct(df.st_riders)), (0.2, pct(df.st_lines)))
-    S["yoru"] = pd.Series([None] * len(df), dtype=object)
+    S["yoru"] = mix((0.7, pct(df.late_500)), (0.3, pct(df.night_outside.fillna(0))))
     S["saka"] = pct(df.climb)
     S["gakusei"] = mix((0.4, pct(df.others2k)), (0.3, pct(df.r20s.fillna(df.r20s.median()))),
                        (0.3, pct(df.single20_share.fillna(df.single20_share.median()))))
@@ -106,3 +109,11 @@ def compute(df: pd.DataFrame) -> dict[str, pd.Series]:
     S["kinketsu"] = mix((0.5, pct(df.kinketsu_n)), (0.5, pct(df.park_ha)))
     S["_kuruma_detail"] = kur
     return S
+
+
+# 各レンズの「主な軒数」。0軒のキャンパスは分位が同値（平均順位）になるので、画面では分位の横に「0軒」を必ず出す
+COUNT_OF = dict(meshi=("meshi_n", "500m内の飲食", "軒"), yasu=("yasu_n", "500m内の安く済む店", "軒"),
+                cafe=("cafe_n", "500m内のカフェ・図書館・書店", "か所"), baito=("baito_n", "1km内の店・施設", "か所"),
+                hitori=("hitori_n", "1km内の生活の店・医療", "か所"), asobi=("asobi_n", "1km内の遊ぶ場所", "か所"),
+                yoru=("late_500", "500m内の深夜営業の店", "軒"), oshi=("oshi_n", "1km内の推し活の場所", "か所"),
+                kinketsu=("kinketsu_n", "1km内の図書館・公民館", "か所"))

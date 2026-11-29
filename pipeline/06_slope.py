@@ -6,7 +6,8 @@
 標高：経路を10m刻みに取り直し、地理院タイル DEM10B（zoom14）の値を引く。50mの移動平均でならしてから
       累積上り（駅→キャンパス）、累積下り、100m区間の最大上り勾配を出す
 経路が引けないとき（グラフがつながらない等）は直線にして route_ok=False とし、画面に「直線での概算」と出す
-出力：data/interim/slope.parquet
+フェーズ2：同じ読み込みで、地図に細く描く「幹線道路・鉄道の線」も取り出す（どこかのキャンパスから1.5km以内だけ）
+出力：data/interim/slope.parquet、data/interim/lines.json
 使い方：python3 -I pipeline/06_slope.py
 """
 from __future__ import annotations
@@ -31,6 +32,8 @@ from common import INT, RAW, dist_m  # noqa: E402
 BBOX = (135.0, 34.2, 135.85, 35.12)
 Z = 14
 TILE_DIR = RAW / "dem_tiles"
+LINE_ROAD = {"motorway": "hw", "trunk": "major", "primary": "major", "secondary": "minor", "tertiary": "minor"}
+LINE_RAIL = {"rail", "subway", "light_rail", "monorail"}
 WALK_NO = {"motorway", "motorway_link", "construction", "proposed", "raceway", "bus_guideway", "platform"}
 
 
@@ -39,6 +42,7 @@ class Roads(osmium.SimpleHandler):
         super().__init__()
         self.ids, self.lon, self.lat = {}, [], []
         self.a, self.b = [], []
+        self.lines = []  # (種類, [(lon, lat), ...])
 
     def _nid(self, n):
         i = self.ids.get(n.ref)
@@ -50,6 +54,15 @@ class Roads(osmium.SimpleHandler):
 
     def way(self, w):
         hw = w.tags.get("highway")
+        rw = w.tags.get("railway")
+        kind = LINE_ROAD.get(hw) or ("rail" if rw in LINE_RAIL and w.tags.get("service") is None else None)
+        if kind:
+            try:
+                pts = [(n.lon, n.lat) for n in w.nodes]
+            except osmium.InvalidLocationError:
+                pts = []
+            if pts and any(BBOX[0] <= x <= BBOX[2] and BBOX[1] <= y <= BBOX[3] for x, y in pts):
+                self.lines.append((kind, pts))
         if not hw or hw in WALK_NO or w.tags.get("foot") == "no" or w.tags.get("access") in ("private", "no"):
             return
         try:
@@ -79,8 +92,37 @@ def graph():
     _, lab = connected_components(g, directed=False)
     main = np.bincount(lab).argmax()
     keep = lab == main
-    print(f"道路の節点 {n:,}（最大の連結成分 {keep.sum():,}）、辺 {len(a):,}")
-    return g, lon, lat, keep
+    print(f"道路の節点 {n:,}（最大の連結成分 {keep.sum():,}）、辺 {len(a):,}、地図用の線 {len(r.lines):,}")
+    return g, lon, lat, keep, r.lines
+
+
+def clip_lines(lines, cps, r=1500):
+    """どこかのキャンパスから r 以内の部分だけを残し、約8mで間引く（地図の位置の手がかり用）"""
+    import shapely
+    k = math.cos(math.radians(34.7))
+    tree = cKDTree(np.c_[cps.lon * 111320 * k, cps.lat * 110950])
+    out = []
+    for kind, pts in lines:
+        a = np.array(pts)
+        d, _ = tree.query(np.c_[a[:, 0] * 111320 * k, a[:, 1] * 110950])
+        ok = d <= r
+        if not ok.any():
+            continue
+        run = []
+        for i in range(len(a)):
+            if ok[i] or (i > 0 and ok[i - 1]) or (i + 1 < len(a) and ok[i + 1]):
+                run.append(a[i])
+            elif run:
+                out.append((kind, run)); run = []  # noqa: E702
+        if run:
+            out.append((kind, run))
+    res = []
+    for kind, run in out:
+        if len(run) < 2:
+            continue
+        g = shapely.LineString(run).simplify(0.00008)
+        res.append([kind, [[round(x, 5), round(y, 5)] for x, y in g.coords]])
+    return res
 
 
 def deg2px(lon, lat, z=Z):
@@ -149,7 +191,11 @@ def metrics(xs, ys):
 def main():
     cps = pd.read_parquet(INT / "campuses.parquet")
     st = pd.read_parquet(INT / "stations.parquet")
-    g, lon, lat, keep = graph()
+    g, lon, lat, keep, lines = graph()
+    import json
+    L = clip_lines(lines, cps)
+    (INT / "lines.json").write_text(json.dumps(L, separators=(",", ":")))
+    print("地図用の線（キャンパスから1.5km以内）", len(L), "本")
     idx = np.where(keep)[0]
     k = math.cos(math.radians(34.7))
     tree = cKDTree(np.c_[lon[idx] * 111320 * k, lat[idx] * 110950])

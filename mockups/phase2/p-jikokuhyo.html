@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P ポケット時刻表</title>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic:wght@400;700&family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f3f0e8;--ink:#22211f;--ink2:#6b675f;--ink3:#a39e93;--rule:#d9d4c7;--l1:#c8502d;--l2:#1f6f8b;--l3:#7a8a2e;--hi:#fffdf7}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 "BIZ UDPGothic",sans-serif}
+.num{font-family:"BIZ UDGothic",monospace;font-variant-numeric:tabular-nums}
+header{position:sticky;top:0;background:var(--paper);z-index:2;border-bottom:2px solid var(--ink)}
+.top{display:flex;align-items:baseline;gap:8px;padding:12px 16px 6px}.top b{font-size:15px}.top span{font-size:11px;color:var(--ink2)}
+.ctl{display:flex;gap:6px;padding:0 16px 8px}.ctl input{flex:1;height:36px;border:1px solid var(--ink);background:var(--hi);padding:0 10px;font:inherit;font-size:13px}
+.seg{display:flex;border:1px solid var(--ink)}.seg button{border:0;background:none;font:inherit;font-size:12px;padding:0 10px;height:34px}.seg .on{background:var(--ink);color:var(--paper)}
+.colh{display:grid;grid-template-columns:34px 1fr 44px 44px 44px;align-items:end;padding:4px 16px 6px 0;font-size:10px;color:var(--ink2)}
+.colh i{font-style:normal;text-align:center;border-top:4px solid;padding-top:3px;line-height:1.2}
+.row{display:grid;grid-template-columns:34px 1fr 44px 44px 44px;border-bottom:1px solid var(--rule);padding:10px 16px 10px 0;min-height:64px}
+.kana{font:700 20px "BIZ UDGothic";text-align:center;color:var(--ink);padding-top:1px}
+.kana.sp{color:transparent}
+.nm{font-weight:700;font-size:15px;line-height:1.3}.nm small{font-weight:400;font-size:12px;color:var(--ink2);margin-left:4px}
+.st{font-size:12px;color:var(--ink2);margin-top:2px}.st b{color:var(--ink);font-weight:700}
+.sum{grid-column:2/6;font-size:11.5px;color:var(--ink2);margin-top:4px}
+.v{text-align:center;font:700 17px "BIZ UDGothic";padding-top:2px}.v small{display:block;font:400 9.5px "BIZ UDPGothic";color:var(--ink3)}
+.v.z{color:var(--ink3);font-size:12px}
+nav.tab{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--paper);border-top:2px solid var(--ink);height:58px}
+nav.tab a{display:flex;align-items:center;justify-content:center;font-size:12.5px;color:var(--ink2);text-decoration:none}nav.tab a.on{color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--ink)}
+main{padding-bottom:70px}
+h2{font-size:12px;margin:0;padding:14px 16px 6px;color:var(--ink2);font-weight:400;border-bottom:1px solid var(--ink)}
+.ing{display:grid;grid-template-columns:1fr auto;align-items:center;border-bottom:1px solid var(--rule);padding:0 16px;height:46px}
+.ing .w{display:flex;gap:3px}.ing .w i{width:22px;height:22px;border:1px solid var(--ink);display:inline-block}.ing .w i.f{background:var(--ink)}
+.ing.on{background:var(--hi)}.ing.on span{font-weight:700}.ing .x{font-size:11px;color:var(--ink3)}
+.form{padding:12px 16px;display:grid;gap:8px;border-bottom:2px solid var(--ink);background:var(--hi)}
+.form label{font-size:11px;color:var(--ink2)}.form .nmf{height:40px;border:1px solid var(--ink);font:700 15px inherit;padding:0 10px;width:100%;background:#fff}
+.formula{font:12px "BIZ UDGothic";color:var(--ink);padding:10px 16px;border-bottom:1px solid var(--rule);background:#ebe6d9}
+.cant{border-bottom:1px solid var(--rule);padding:12px 16px}.cant h3{margin:0;font-size:14px;display:flex;gap:8px;align-items:center}.cant h3 em{font-style:normal;font-size:10px;border:1px solid var(--ink);padding:1px 5px}
+.cant p{margin:4px 0 6px;font-size:12px;color:var(--ink2)}.alt{display:flex;flex-wrap:wrap;gap:6px}.alt button{font:inherit;font-size:12px;border:1px solid var(--ink);background:var(--hi);height:32px;padding:0 10px}
+.wish{margin:12px 16px;border:1px dashed var(--ink2);padding:10px;font-size:12px;color:var(--ink2)}
+</style></head><body>
+<main id="m"></main>
+<nav class="tab" id="tab"></nav>
+<script src="mock.js"></script>
+<script>
+(async () => {
+  const M = await window.MOCK;
+  const tabs = ["地図", "さがす", "マイレンズ", "比較 3"];
+  const on = { cards: 1, build: 2, cant: 2 }[M.screen];
+  document.getElementById("tab").innerHTML = tabs.map((t, i) => `<a class="${i === on ? "on" : ""}">${t}</a>`).join("");
+  const m = document.getElementById("m");
+  if (M.screen === "cards") {
+    const KANA = "あかさたなはまやらわ";
+    const IDS = [[61, "あ"], [64, "お"], [5, ""], [6, ""], [10, ""], [11, ""], [18, ""], [20, ""], [24, ""]];
+    const list = IDS.map(([i]) => M.cards[i]);
+    let prev = "";
+    m.innerHTML = `<header><div class="top"><b>360°大学選択</b><span>大阪 78キャンパス・周りの暮らしだけ</span></div>
+      <div class="ctl"><input placeholder="大学名・駅名で探す"><div class="seg"><button class="on">五十音</button><button>地域</button></div></div>
+      <div class="colh"><span></span><span>キャンパス／最寄り駅（徒歩は80m=1分）</span><i style="border-color:var(--l1)">めし</i><i style="border-color:var(--l2)">通い</i><i style="border-color:var(--l3)">坂↑</i></div></header>` +
+      list.map((c, i) => {
+        const head = IDS[i][1];
+        return `<div class="row"><div class="kana ${head ? "" : "sp"}">${head || "・"}</div>
+          <div><div class="nm">${c.univ}<small>${c.campus}</small></div><div class="st"><b>${c.st}</b>から徒歩<b class="num">${c.min}</b>分</div></div>
+          ${c.meshiN === 0 ? `<div class="v z">0軒<small>分位${c.meshi}</small></div>` : `<div class="v">${c.meshi}<small>${c.meshiN}軒</small></div>`}
+          <div class="v">${c.kayoi}<small>${c.route}</small></div><div class="v">${c.saka}<small>${c.climb}m</small></div>
+          <div class="sum">${c.sum}</div></div>`;
+      }).join("");
+  } else if (M.screen === "build") {
+    const sel = { "スーパー": 3, "100円ショップ": 2, "ドラッグストア": 2, "坂の少なさ": 1 };
+    m.innerHTML = `<header><div class="top"><b>マイレンズを作る</b><span>材料は最大5つ・この端末に保存</span></div></header>
+      <div class="form"><label>名前</label><input class="nmf" value="自炊で節約"><label>範囲</label><div class="seg" style="width:max-content"><button>500m</button><button class="on">1km</button></div></div>
+      <div class="formula">式＝(3×分位(スーパー)＋2×分位(100円)＋2×分位(ドラッグ)＋1×分位(坂の少なさ))÷8</div>` +
+      M.ING.slice(0, 3).map(([g, xs]) => `<h2>${g}</h2>` + xs.map((x) => `<div class="ing ${sel[x] ? "on" : ""}"><span>${x}</span>${sel[x] ? `<span class="w">${[1, 2, 3].map((k) => `<i class="${k <= sel[x] ? "f" : ""}"></i>`).join("")}</span>` : `<span class="x">＋ 入れる</span>`}</div>`).join("")).join("");
+  } else {
+    m.innerHTML = `<header><div class="top"><b>作れない軸</b><span>材料が無いものは計算しません</span></div></header>` +
+      M.CANT.map(([n, why, alt]) => `<div class="cant"><h3><em>作れない</em>${n}</h3><p>${why}</p>${alt.length ? `<div class="alt">${alt.map((a) => `<button>代わりに「${a}」を入れる</button>`).join("")}</div>` : ""}</div>`).join("") +
+      `<div class="wish">軸の名前だけを書いても計算はしません。要望としてこの端末に記録されるだけです。</div>`;
+  }
+  window.__ready = true;
+})();
+</script></body></html>
