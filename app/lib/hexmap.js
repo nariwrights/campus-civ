@@ -1,6 +1,6 @@
 /* フェーズ0モック共通：六角形の描画・ズーム・当たり判定だけを受け持つ。
    見た目（色・線・旗・UI）は各案のHTML側で決める。
-   データ：app/data/cells.json（pipeline/05_mesh_to_h3.py・07_export.py の出力）。osaka-civ フェーズ0 の hexmap.js をそのまま流用（この行の注記だけ変更） */
+   データ：app/data/cells.json（pipeline/05_mesh_to_h3.py・07_export.py の出力）。osaka-civ フェーズ0 の hexmap.js を流用（この行の注記と、大きさ0のときに描かない1行だけ変更） */
 (function () {
   const K = { h3: 0, kind: 1, x: 2, y: 3, pop: 4, dens: 5, verts: 6 };
 
@@ -93,6 +93,7 @@
     }
     function compose() {
       const d = view.dpr;
+      if (!canvas.width || !canvas.height) return; // 360°大学選択フェーズ2：地図タブが隠れている間（大きさ0）は描かない
       if (!lv) fullRender();
       ctx.setTransform(d, 0, 0, d, 0, 0);
       ctx.clearRect(0, 0, view.w, view.h);

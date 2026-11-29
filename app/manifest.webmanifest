@@ -1,0 +1,16 @@
+{
+  "name": "360°大学選択（大阪）",
+  "short_name": "360°大学選択",
+  "description": "大阪府の大学キャンパス78か所を、周りの暮らしで見る地図と報告書。大学の中身ではなく、周りの暮らしだけを見るものです。",
+  "lang": "ja",
+  "start_url": "./index.html#p=find",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111214",
+  "theme_color": "#111214",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml"}
+  ]
+}
